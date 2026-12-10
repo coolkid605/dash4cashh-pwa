@@ -1,0 +1,48 @@
+import React, { useMemo, useState } from "react";
+
+const sports = ["All", "NBA", "WNBA", "NFL", "MLB", "NHL", "UFC"];
+const sample = [
+  {id:1,sport:"NBA",player:"Jayson Tatum",team:"BOS",opponent:"NYK",market:"Points",line:27.5,trend:"Over",last:"4 of last 5",icon:"🏀"},
+  {id:2,sport:"NBA",player:"Tyrese Maxey",team:"PHI",opponent:"MIA",market:"Assists",line:5.5,trend:"Over",last:"3 of last 5",icon:"🏀"},
+  {id:3,sport:"WNBA",player:"A'ja Wilson",team:"LV",opponent:"NYL",market:"Rebounds",line:10.5,trend:"Over",last:"4 of last 5",icon:"🏀"},
+  {id:4,sport:"NFL",player:"Jalen Hurts",team:"PHI",opponent:"DAL",market:"Pass yards",line:224.5,trend:"Under",last:"3 of last 5",icon:"🏈"},
+  {id:5,sport:"MLB",player:"Ronald Acuña Jr.",team:"ATL",opponent:"NYM",market:"Hits",line:1.5,trend:"Over",last:"3 of last 5",icon:"⚾"},
+  {id:6,sport:"NHL",player:"Connor McDavid",team:"EDM",opponent:"VAN",market:"Points",line:1.5,trend:"Over",last:"4 of last 5",icon:"🏒"},
+  {id:7,sport:"UFC",player:"Main event fighter",team:"Fight card",opponent:"Opponent",market:"Significant strikes",line:65.5,trend:"Over",last:"Sample projection",icon:"🥊"}
+];
+function App(){
+  const [tab,setTab]=useState("Picks");
+  const [sport,setSport]=useState("All");
+  const [selected,setSelected]=useState([]);
+  const [entries,setEntries]=useState(()=>JSON.parse(localStorage.getItem("d4c-entries")||"[]"));
+  const [user,setUser]=useState(()=>localStorage.getItem("d4c-user")||"");
+  const [email,setEmail]=useState("");
+  const [notice,setNotice]=useState("");
+  const visible=useMemo(()=>sample.filter(p=>sport==="All"||p.sport===sport),[sport]);
+  function toggle(id){setSelected(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);}
+  function saveEntry(){
+    if(!selected.length){setNotice("Add at least one pick first.");return;}
+    const next=[{id:Date.now(),picks:sample.filter(p=>selected.includes(p.id)),created:new Date().toLocaleString()} ,...entries];
+    setEntries(next);localStorage.setItem("d4c-entries",JSON.stringify(next));setSelected([]);setNotice("Demo entry saved. No wager was placed.");
+  }
+  function signIn(e){e.preventDefault();if(!email.trim())return;localStorage.setItem("d4c-user",email.trim());setUser(email.trim());}
+  function signOut(){localStorage.removeItem("d4c-user");setUser("");}
+  return <div className="app-shell">
+    <header className="topbar"><div className="brand"><div className="brand-mark">D4C</div><div><div className="brand-name">DASH4CASHH</div><div className="brand-sub">MAKE YOUR PICKS.</div></div></div><div className="top-right"><span className="demo-pill">DEMO MODE</span><div className="avatar">{user?user[0].toUpperCase():"G"}</div></div></header>
+    <main>
+      {!user ? <section className="welcome"><div className="eyebrow">THE GAME STARTS HERE</div><h1>Make every<br/><em>pick count.</em></h1><p>Your sports dashboard for player projections, trends, and tracking entries.</p><form className="login-card" onSubmit={signIn}><label htmlFor="email">Get started with your email</label><input id="email" type="email" placeholder="you@example.com" value={email} onChange={e=>setEmail(e.target.value)} required/><button className="primary" type="submit">Enter DASH4CASHH <span>→</span></button><small>Demo sign-in only. Account security and cloud sync will be connected in a later build.</small></form><div className="feature-row"><span>✦ Player projections</span><span>✦ Pick tracking</span><span>✦ Sports dashboard</span></div></section>:
+      <>
+      <section className="hero"><div><div className="eyebrow">WELCOME BACK</div><h1>What's your <em>next play?</em></h1><p>Explore the board and build a demo entry.</p></div><div className="hero-stamp"><b>4</b><span>THE<br/>CASHH</span></div></section>
+      <nav className="tabs">{["Picks","My Entries","Profile"].map(t=><button key={t} className={tab===t?"active":""} onClick={()=>{setTab(t);setNotice("");}}>{t}</button>)}</nav>
+      {tab==="Picks"&&<><div className="section-head"><div><div className="eyebrow">THE BOARD</div><h2>Player projections</h2></div><span className="muted">Sample lines · Not live data</span></div><div className="sports-filter">{sports.map(s=><button key={s} className={sport===s?"chosen":""} onClick={()=>setSport(s)}>{s}</button>)}</div><div className="pick-list">{visible.map(p=><article className={"pick-card "+(selected.includes(p.id)?"picked":"")} key={p.id}><div className="pick-main"><div className="sport-icon">{p.icon}</div><div className="player-info"><div className="player-name">{p.player}</div><div className="muted">{p.sport} · {p.team} vs {p.opponent}</div></div><div className="market"><b>{p.line}</b><span>{p.market}</span></div></div><div className="pick-foot"><span className="trend">{p.trend} <small>· {p.last}</small></span><button className={selected.includes(p.id)?"add-btn selected":"add-btn"} onClick={()=>toggle(p.id)}>{selected.includes(p.id)?"Added ✓":"+ Add pick"}</button></div></article>)}</div><div className="slip"><div><b>{selected.length} picks selected</b><span>Demo entry builder</span></div><button className="primary" onClick={saveEntry} disabled={!selected.length}>Save demo entry →</button></div></>}
+      {tab==="My Entries"&&<><div className="section-head"><div><div className="eyebrow">YOUR TRACKER</div><h2>My entries</h2></div></div>{entries.length===0?<div className="empty"><div>✦</div><h3>No entries yet</h3><p>Your saved demo entries will show up here.</p><button className="primary" onClick={()=>setTab("Picks")}>Browse projections</button></div>:<div className="entry-list">{entries.map(entry=><article className="entry-card" key={entry.id}><div className="entry-head"><b>{entry.picks.length} pick demo entry</b><span>{entry.created}</span></div>{entry.picks.map(p=><div className="entry-pick" key={p.id}><span>{p.player} · {p.market}</span><b>{p.trend} {p.line}</b></div>)}</article>)}</div>}</>}
+      {tab==="Profile"&&<div className="profile-card"><div className="eyebrow">ACCOUNT</div><h2>Your profile</h2><p>{user}</p><div className="notice">This preview stores demo entries on this device only. A secure account system and cross-device sync are not connected yet.</div><button className="secondary" onClick={signOut}>Sign out</button></div>}
+      {notice&&<div className="toast">{notice}</div>}
+      </>
+      }
+    </main>
+    <footer><span>© 2026 DASH4CASHH</span><span>PLAY SMART. STAY IN CONTROL.</span></footer>
+    <div className="legal">Demo experience only. Sample projections are illustrative and are not live odds, picks, or a recommendation. No deposits, real-money wagers, or payouts are enabled.</div>
+  </div>
+}
+export default App;
