@@ -37,13 +37,17 @@ function App(){
   const [showSlip,setShowSlip]=useState(false);
   useEffect(()=>{
     let active=true;
-    setFeedStatus("loading");
-    const feedSport=sport==="All"?"ALL":sport;
-    fetch(`/api/board?sport=${feedSport}&type=${pickType.toLowerCase()}`)
-      .then(async response=>{const data=await response.json();if(!response.ok)throw new Error(data.error||"Live feed unavailable");return data;})
-      .then(data=>{if(active){setLivePicks(data.picks||[]);setFeedUpdatedAt(data.updatedAt||"");setFeedStatus("live");}})
-      .catch(error=>{if(active){setLivePicks([]);setFeedStatus(error.message.includes("not connected")?"not-connected":"unavailable");}});
-    return ()=>{active=false;};
+    const loadFeed=()=>{
+      setFeedStatus("loading");
+      const feedSport=sport==="All"?"ALL":sport;
+      fetch(`/api/board?sport=${feedSport}&type=${pickType.toLowerCase()}`)
+        .then(async response=>{const data=await response.json();if(!response.ok)throw new Error(data.error||"Live feed unavailable");return data;})
+        .then(data=>{if(active){setLivePicks(data.picks||[]);setFeedUpdatedAt(data.updatedAt||"");setFeedStatus("live");}})
+        .catch(error=>{if(active){setLivePicks([]);setFeedStatus(error.message.includes("not connected")?"not-connected":"unavailable");}});
+    };
+    loadFeed();
+    const refresh=setInterval(loadFeed,60_000);
+    return ()=>{active=false;clearInterval(refresh);};
   },[sport,pickType]);
   const board=feedStatus==="live"?livePicks:(pickType==="Player"?sample:teamSample);
   const markets=useMemo(()=>["All markets",...new Set(board.map(p=>p.market))],[board]);
