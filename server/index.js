@@ -10,7 +10,8 @@ app.use("/api", rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: true, 
 const PORT = process.env.PORT || 3000;
 const API_KEY = process.env.SPORTSDATAIO_API_KEY;
 const API_ROOT = "https://api.sportsdata.io/v3";
-const SPORT_CODES = new Set(["NBA", "WNBA", "NFL", "MLB", "NHL"]);
+const SPORT_CODES = new Set(["NBA", "WNBA", "NFL", "MLB", "NHL", "UFC"]);
+const providerSport = code => code === "UFC" ? "mma" : code.toLowerCase();
 const cache = new Map();
 const TTL_MS = 30_000;
 
@@ -52,7 +53,7 @@ function normalizeMarket(market, event, sport, type) {
   return {
     id: String(id), sport, player: String(isPlayer ? player : text(market.TeamName, market.ParticipantName, marketName)),
     team: String(team), opponent: String(opponent), market: marketName, line: String(line),
-    trend: "More / Less", last: "Live provider market", icon: ({NBA:"🏀",WNBA:"🏀",NFL:"🏈",MLB:"⚾",NHL:"🏒"})[sport] || "🏟️",
+    trend: "More / Less", last: "Live provider market", icon: ({NBA:"🏀",WNBA:"🏀",NFL:"🏈",MLB:"⚾",NHL:"🏒",UFC:"🥊"})[sport] || "🏟️",
     eventId: text(event.BettingEventID, event.EventID, event.Id), updatedAt: text(market.Updated, market.LastUpdated, event.Updated)
   };
 }
@@ -80,13 +81,13 @@ app.get("/api/board", async (req, res) => {
 
   try {
     const allPicks = await Promise.all(requestedSports.map(async code => {
-      const events = arr(await providerGet(`${code.toLowerCase()}/odds/json/BettingEventsByDate/${today}`));
+      const events = arr(await providerGet(`${providerSport(code)}/odds/json/BettingEventsByDate/${today}`));
       const limitedEvents = events.slice(0, 20);
       const marketGroups = await Promise.all(limitedEvents.map(async event => {
         const eventId = text(event.BettingEventID, event.EventID, event.Id);
         if (!eventId) return [];
         try {
-          const markets = arr(await providerGet(`${code.toLowerCase()}/odds/json/BettingMarkets/${encodeURIComponent(eventId)}?include=available`));
+          const markets = arr(await providerGet(`${providerSport(code)}/odds/json/BettingMarkets/${encodeURIComponent(eventId)}?include=available`));
           return markets.map(m => normalizeMarket(m, event, code, type)).filter(Boolean);
         } catch { return []; }
       }));
