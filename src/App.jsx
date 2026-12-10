@@ -35,11 +35,21 @@ function App(){
   const [email,setEmail]=useState("");
   const [notice,setNotice]=useState("");
   const [showSlip,setShowSlip]=useState(false);
-  useEffect(()=>{\n    let active=true;\n    setFeedStatus("loading");\n    const feedSport=sport==="All"?"ALL":sport;\n    fetch(`/api/board?sport=${feedSport}&type=${pickType.toLowerCase()}`)\n      .then(async response=>{const data=await response.json();if(!response.ok)throw new Error(data.error||"Live feed unavailable");return data;})\n      .then(data=>{if(active){setLivePicks(data.picks||[]);setFeedUpdatedAt(data.updatedAt||"");setFeedStatus("live");}})\n      .catch(error=>{if(active){setLivePicks([]);setFeedStatus(error.message.includes("not connected")?"not-connected":"unavailable");}});\n    return ()=>{active=false;};\n  },[sport,pickType]);\n  const board=livePicks.length?livePicks:(pickType==="Player"?sample:teamSample);
-  const markets=useMemo(()=>["All markets",...new Set(board.map(p=>p.market))],[pickType]);
-  const visible=useMemo(()=>board.filter(p=>(sport==="All"||p.sport===sport)&&(market==="All markets"||p.market===market)&&p.player.toLowerCase().includes(query.toLowerCase())),[board,sport,market,query]);
-  const selectedPicks=board.filter(p=>selected.includes(p.id));
-  function toggle(id){setSelected(old=>old.includes(id)?old.filter(x=>x!==id):[...old,id]);}
+  useEffect(()=>{
+    let active=true;
+    setFeedStatus("loading");
+    const feedSport=sport==="All"?"ALL":sport;
+    fetch(`/api/board?sport=${feedSport}&type=${pickType.toLowerCase()}`)
+      .then(async response=>{const data=await response.json();if(!response.ok)throw new Error(data.error||"Live feed unavailable");return data;})
+      .then(data=>{if(active){setLivePicks(data.picks||[]);setFeedUpdatedAt(data.updatedAt||"");setFeedStatus("live");}})
+      .catch(error=>{if(active){setLivePicks([]);setFeedStatus(error.message.includes("not connected")?"not-connected":"unavailable");}});
+    return ()=>{active=false;};
+  },[sport,pickType]);
+  const board=livePicks.length?livePicks:(pickType==="Player"?sample:teamSample);
+  const markets=useMemo(()=>["All markets",...new Set(board.map(p=>p.market))],[board]);
+  const visible=useMemo(()=>board.filter(p=>(sport==="All"||p.sport===sport)&&(market==="All markets"||p.market===market)&&String(p.player).toLowerCase().includes(query.toLowerCase())),[board,sport,market,query]);
+  const selectedPicks=board.filter(p=>selected.some(x=>String(x.id)===String(p.id))).map(p=>({...p,trend:selected.find(x=>String(x.id)===String(p.id))?.side||"More"}));
+  function toggle(id,side="More"){setSelected(old=>{const current=old.find(x=>String(x.id)===String(id));if(current?.side===side)return old.filter(x=>String(x.id)!==String(id));return [...old.filter(x=>String(x.id)!==String(id)),{id,side}];});}
   function persist(next){setEntries(next);localStorage.setItem("d4c-entries",JSON.stringify(next));}
   function saveEntry(){
     if(!selected.length){setNotice("Choose at least one pick.");return;}
