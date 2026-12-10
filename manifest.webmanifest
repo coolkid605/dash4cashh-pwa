@@ -1,0 +1,11 @@
+{
+  "name": "DASH4CASHH",
+  "short_name": "DASH4CASHH",
+  "description": "Sports picks and game-day dashboard",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#07110d",
+  "theme_color": "#07110d",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
