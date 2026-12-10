@@ -4,15 +4,19 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite --host 0.0.0.0",
+    "dev": "concurrently \"node server/index.js\" \"vite --host 0.0.0.0\"",
     "build": "vite build",
-    "preview": "vite preview --host 0.0.0.0"
+    "preview": "vite preview --host 0.0.0.0",
+    "start": "node server/index.js"
   },
   "dependencies": {
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0"
   },
   "devDependencies": {
-    "vite": "^5.4.14"
+    "vite": "^5.4.14",
+    "concurrently": "^9.1.2"
   }
 }
