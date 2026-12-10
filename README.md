@@ -11,7 +11,7 @@ The backend proxy is in `server/index.js`. It keeps the provider key server-side
 - `GET /api/board?sport=ALL&type=player` — player markets across supported leagues.
 - `GET /api/board?sport=NBA&type=team` — team/game markets for one league.
 
-Supported provider league codes: NBA, WNBA, NFL, MLB, NHL.
+Supported provider league codes: NBA, WNBA, NFL, MLB, NHL, UFC (mapped to SportsDataIO's MMA feed).
 
 ### Provider key
 
