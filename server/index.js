@@ -1,5 +1,6 @@
 import express from "express";
 import rateLimit from "express-rate-limit";
+import path from "node:path";
 
 const app = express();
 app.disable("x-powered-by");
@@ -101,4 +102,6 @@ app.get("/api/board", async (req, res) => {
 });
 
 app.get("/api/ready", (_req, res) => res.status(API_KEY ? 200 : 503).json({ ready: Boolean(API_KEY), realMoneyEnabled: false }));
+app.use(express.static(path.resolve(process.cwd(), "dist")));
+app.get("*", (_req, res) => res.sendFile(path.resolve(process.cwd(), "dist", "index.html")));
 app.listen(PORT, "0.0.0.0", () => console.log(`DASH4CASHH API listening on ${PORT}`));
