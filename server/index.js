@@ -38,7 +38,7 @@ function normalizeMarket(market, event, sport, type) {
   const player = text(market.PlayerName, market.ParticipantName, market.Player?.Name, market.Participant?.Name,
     market.EntityName, marketName.match(/(?:^| - )(.+?) (?:Over|Under|To Score|Points|Rebounds|Assists)/i)?.[1]);
   const isPlayer = Boolean(player) && type === "player";
-  const isTeam = type === "team";
+  const isTeam = !player && /team|game|spread|total|winner|moneyline|over-under/i.test(marketName);
   if (type === "player" && !isPlayer) return null;
   if (type === "team" && !isTeam) return null;
 
@@ -67,7 +67,8 @@ app.get("/api/health", (_req, res) => res.json({
 app.get("/api/board", async (req, res) => {
   const sport = String(req.query.sport || "NBA").toUpperCase();
   const type = String(req.query.type || "player").toLowerCase();
-  if (!SPORT_CODES.has(sport)) return res.status(400).json({ error: "Unsupported sport for this feed." });
+  const requestedSports = sport === "ALL" ? [...SPORT_CODES] : [sport];
+  if (requestedSports.some(code => !SPORT_CODES.has(code))) return res.status(400).json({ error: "Unsupported sport for this feed." });
   if (!["player", "team"].includes(type)) return res.status(400).json({ error: "type must be player or team." });
   if (!API_KEY) return res.status(503).json({ error: "Live sports feed is not connected yet.", code: "PROVIDER_KEY_REQUIRED", picks: [] });
 
@@ -77,17 +78,20 @@ app.get("/api/board", async (req, res) => {
   if (cached && Date.now() - cached.at < TTL_MS) return res.json(cached.data);
 
   try {
-    const events = arr(await providerGet(`${sport.toLowerCase()}/odds/json/BettingEventsByDate/${today}`));
-    const limitedEvents = events.slice(0, 30);
-    const marketGroups = await Promise.all(limitedEvents.map(async event => {
-      const eventId = text(event.BettingEventID, event.EventID, event.Id);
-      if (!eventId) return [];
-      try {
-        const markets = arr(await providerGet(`${sport.toLowerCase()}/odds/json/BettingMarkets/${encodeURIComponent(eventId)}?include=available`));
-        return markets.map(m => normalizeMarket(m, event, sport, type)).filter(Boolean);
-      } catch { return []; }
+    const allPicks = await Promise.all(requestedSports.map(async code => {
+      const events = arr(await providerGet(`${code.toLowerCase()}/odds/json/BettingEventsByDate/${today}`));
+      const limitedEvents = events.slice(0, 20);
+      const marketGroups = await Promise.all(limitedEvents.map(async event => {
+        const eventId = text(event.BettingEventID, event.EventID, event.Id);
+        if (!eventId) return [];
+        try {
+          const markets = arr(await providerGet(`${code.toLowerCase()}/odds/json/BettingMarkets/${encodeURIComponent(eventId)}?include=available`));
+          return markets.map(m => normalizeMarket(m, event, code, type)).filter(Boolean);
+        } catch { return []; }
+      }));
+      return marketGroups.flat();
     }));
-    const picks = marketGroups.flat();
+    const picks = allPicks.flat();
     const data = { sport, type, date: today, source: "SportsDataIO", live: true, updatedAt: new Date().toISOString(), count: picks.length, picks };
     cache.set(cacheKey, { at: Date.now(), data });
     res.set("Cache-Control", "no-store").json(data);
