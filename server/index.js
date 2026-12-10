@@ -39,12 +39,12 @@ function normalizeMarket(market, event, sport, type) {
   const player = text(market.PlayerName, market.ParticipantName, market.Player?.Name, market.Participant?.Name,
     market.EntityName, marketName.match(/(?:^| - )(.+?) (?:Over|Under|To Score|Points|Rebounds|Assists)/i)?.[1]);
   const isPlayer = Boolean(player) && type === "player";
-  const isTeam = !player && /team|game|spread|total|winner|moneyline|over-under/i.test(marketName);
+  const isTeam = !player;
   if (type === "player" && !isPlayer) return null;
   if (type === "team" && !isTeam) return null;
 
   const line = text(market.Line, market.Points, market.Total, market.Spread, market.Handicap,
-    outcomes.find(o => num(text(o.Points, o.Line, o.Value)) !== null)?.Points);
+    (()=>{const outcome=outcomes.find(o=>num(text(o.Points,o.Line,o.Value))!==null);return outcome?text(outcome.Points,outcome.Line,outcome.Value):"";})());
   if (!line) return null;
   const team = text(market.Team, market.TeamName, market.Participant?.Name, event.AwayTeam, event.HomeTeam);
   const opponent = text(event.HomeTeam && event.AwayTeam ? (team === event.HomeTeam ? event.AwayTeam : event.HomeTeam) : "", event.Opponent);
