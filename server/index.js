@@ -80,21 +80,27 @@ app.get("/api/board", async (req, res) => {
   if (cached && Date.now() - cached.at < TTL_MS) return res.json(cached.data);
 
   try {
-    const allPicks = await Promise.all(requestedSports.map(async code => {
-      const events = arr(await providerGet(`${providerSport(code)}/odds/json/BettingEventsByDate/${today}`));
-      const limitedEvents = events.slice(0, 20);
-      const marketGroups = await Promise.all(limitedEvents.map(async event => {
-        const eventId = text(event.BettingEventID, event.EventID, event.Id);
-        if (!eventId) return [];
-        try {
-          const markets = arr(await providerGet(`${providerSport(code)}/odds/json/BettingMarkets/${encodeURIComponent(eventId)}?include=available`));
-          return markets.map(m => normalizeMarket(m, event, code, type)).filter(Boolean);
-        } catch { return []; }
-      }));
-      return marketGroups.flat();
+    const leagueResults = await Promise.all(requestedSports.map(async code => {
+      try {
+        const events = arr(await providerGet(`${providerSport(code)}/odds/json/BettingEventsByDate/${today}`));
+        const limitedEvents = events.slice(0, 20);
+        const marketGroups = await Promise.all(limitedEvents.map(async event => {
+          const eventId = text(event.BettingEventID, event.EventID, event.Id);
+          if (!eventId) return [];
+          try {
+            const markets = arr(await providerGet(`${providerSport(code)}/odds/json/BettingMarkets/${encodeURIComponent(eventId)}?include=available`));
+            return markets.map(m => normalizeMarket(m, event, code, type)).filter(Boolean);
+          } catch { return []; }
+        }));
+        return { sport: code, ok: true, picks: marketGroups.flat() };
+      } catch (error) {
+        return { sport: code, ok: false, picks: [], error: error.message };
+      }
     }));
-    const picks = allPicks.flat();
-    const data = { sport, type, date: today, source: "SportsDataIO", live: true, updatedAt: new Date().toISOString(), count: picks.length, picks };
+    const availableLeagues = leagueResults.filter(result => result.ok).map(result => result.sport);
+    if (!availableLeagues.length) throw new Error(leagueResults[0]?.error || "No requested league feeds are authorized.");
+    const picks = leagueResults.flatMap(result => result.picks);
+    const data = { sport, type, date: today, source: "SportsDataIO", live: true, updatedAt: new Date().toISOString(), count: picks.length, availableLeagues, unavailableLeagues: leagueResults.filter(result => !result.ok).map(result => result.sport), picks };
     cache.set(cacheKey, { at: Date.now(), data });
     res.set("Cache-Control", "no-store").json(data);
   } catch (error) {
